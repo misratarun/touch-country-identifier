@@ -1,7 +1,8 @@
 import { flags } from "./flags.js";
 
 // Speaks names one after another and keeps the corner flag in step with the voice.
-// say({ name, flag, keepFlag }) resolves when that name has finished.
+// say({ name, flag, keepFlag, more }) resolves when that name has finished.
+// `more` is a sentence spoken straight after the name.
 export function createVoice(flagEl, rate = 0.9) {
   const synth = window.speechSynthesis;
   const live = new Set(); // keeps utterances alive so iOS still fires their events
@@ -20,20 +21,29 @@ export function createVoice(flagEl, rate = 0.9) {
     else if (!item.keepFlag) flagEl.hidden = true;
   }
 
-  function say(item) {
+  function speak(text, onstart) {
     return new Promise(resolve => {
-      if (!synth) { showFlag(item); resolve(); return; }
-      const u = new SpeechSynthesisUtterance(item.name);
+      const u = new SpeechSynthesisUtterance(text);
       if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-US"; }
       u.rate = rate;
-      // The flag changes when its own name starts, so it never runs ahead of the voice.
-      if (!synth.speaking && !synth.pending) showFlag(item);
-      u.onstart = () => showFlag(item);
+      u.onstart = onstart;
       u.onend = u.onerror = () => { live.delete(u); resolve(); };
       live.add(u);
-      synth.speak(u); // names queue: each waits for the one before it
+      synth.speak(u); // everything queues: each waits for the one before it
     });
   }
 
-  return { say, hideFlag: () => { flagEl.hidden = true; } };
+  function say(item) {
+    if (!synth) { showFlag(item); return Promise.resolve(); }
+    // The flag changes when its own name starts, so it never runs ahead of the voice.
+    if (!synth.speaking && !synth.pending) showFlag(item);
+    const named = speak(item.name, () => showFlag(item));
+    if (item.more) speak(item.more, null);
+    return named;
+  }
+
+  // How many names and sentences have not finished yet.
+  const waiting = () => live.size;
+
+  return { say, waiting, hideFlag: () => { flagEl.hidden = true; } };
 }

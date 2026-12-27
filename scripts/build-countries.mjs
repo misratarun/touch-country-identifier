@@ -1,5 +1,5 @@
 // Builds src/countries.json: one row per shape in the map file, with the name
-// to speak and the flag to show. Run with `npm run countries` after editing.
+// to speak, its capital city and the flag to show. Run with `npm run countries` after editing.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import iso from "i18n-iso-countries";
 import { createRequire } from "node:module";
@@ -65,6 +65,35 @@ const SPECIAL = {
   "Siachen Glacier": { silent: true },
 };
 
+// Capital cities come from world-countries. These replace its entry: to correct
+// it, to choose one where a country has several, or to spell the name so the
+// voice says it properly. null means there is no capital to say.
+const CAPITAL = {
+  gq: "Ciudad de la Paz",  // replaced Malabo in January 2026
+  sz: "Mbabane",           // seat of government; Lobamba is the royal capital
+  za: "Pretoria",          // the first of three
+  lu: "Luxembourg City",
+  sm: "San Marino",
+  hk: null,
+  mo: null,
+  ag: "Saint John's",
+  gd: "Saint George's",
+  gg: "Saint Peter Port",
+  // The accent stays on these, or an English voice drops the last sound.
+  mv: "Malé",
+  tg: "Lomé",
+  cm: "Yaoundé",
+  nc: "Nouméa",
+};
+const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function capitalOf(iso2) {
+  if (iso2 in CAPITAL) return CAPITAL[iso2];
+  const city = world.find(c => c.cca2.toLowerCase() === iso2)?.capital?.[0];
+  return city ? plain(city) : null;
+}
+// Names that need "the" in a sentence: "the capital city of the Netherlands".
+const THE = /^United |Islands$|Republic|^(Bahamas|Comoros|Gambia|Isle of Man|Maldives|Netherlands|Philippines|Seychelles)$/;
+
 // Which continent page a country sits on. Antarctica and a few remote islands
 // have none: they are not behind any continent.
 const CONTINENT = Object.fromEntries(world.map(c => [c.cca2.toLowerCase(),
@@ -90,12 +119,14 @@ geoms.forEach((g, index) => {
   const srcName = src.properties.name;
   const iso2 = (SPECIAL[srcName]?.iso2 || iso.numericToAlpha2(src.id) || "").toLowerCase();
   if (!iso2 || !existsSync(`node_modules/flag-icons/flags/4x3/${iso2}.svg`)) problems.push(mapName);
-  rows.push({ index, name: SPOKEN[srcName] || srcName, flag: iso2 || null, continent: CONTINENT[iso2] ?? null, marker: !!SOVEREIGN[iso2] });
+  const name = SPOKEN[srcName] || srcName;
+  rows.push({ index, name, the: THE.test(name), capital: capitalOf(iso2), flag: iso2 || null, continent: CONTINENT[iso2] ?? null, marker: !!SOVEREIGN[iso2] });
 });
 
 writeFileSync("src/countries.json", JSON.stringify(rows, null, 0).replace(/\},/g, "},\n") + "\n");
 console.log(`${rows.length} shapes written.`, problems.length ? "No flag for: " + problems.join(", ") : "Every shape has a flag.");
 const lost = rows.filter(r => r.name && !r.continent).map(r => r.name);
 console.log("On no continent page:", lost.join(", "));
+console.log("No capital:", rows.filter(r => r.name && !r.capital).map(r => r.name).join(", "));
 const odd = rows.filter(r => r.name && /[.]|[^\x00-\x7f]/.test(r.name)).map(r => r.name);
 if (odd.length) console.log("Names that still look abbreviated:", odd.join(", "));

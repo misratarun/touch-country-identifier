@@ -81,11 +81,13 @@ const BOTH = { "Russia": ["europe", "asia"], "Turkey": ["asia", "europe"] };
 const EUROPE_ENDS_AT = 60;  // on the world map, Russia west of this longitude is Europe
 const TAP_SLOP = 30;        // px a finger may wander and still count as a touch
 const PRESS_MS = 400;       // how long a touched place stays dark
-const OPEN_WAIT_MS = 3000;  // longest wait for a name to finish before its page opens
+const OPEN_WAIT_MS = 4000;  // longest wait for a name to finish before its page opens, for each thing still to be said
 const MIN_FLAG = 18;        // px: narrower than this, a flag inside the border is unreadable
 const BADGE = [30, 22.5];   // px: flag marker for countries too small to hold their flag
 const TINY_STATE = 22;      // px: states smaller than this get a round marker to touch
 const SPEECH_RATE = 0.9;
+// Spoken straight after a country's name. `country` comes with "the" where it needs it.
+const capitalLine = (country, capital) => `The capital city of ${country} is ${capital}`;
 
 // ---- Places ---------------------------------------------------------------
 // One place per name: Somaliland is part of Somalia, and so on.
@@ -96,15 +98,16 @@ const places = [];
     const row = rows[i];
     const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
     for (const coords of polys) {
-      let { name, flag, continent, marker } = row;
+      let { name, the, capital, flag, continent, marker } = row;
       // French Guiana is drawn as part of France in the map file.
       if (name === "France") {
         const [lon, lat] = geoCentroid({ type: "Polygon", coordinates: coords });
-        if (lon < -40 && lat < 12 && lat > 0) { name = "French Guiana"; flag = "gf"; continent = "south-america"; }
+        if (lon < -40 && lat < 12 && lat > 0) { name = "French Guiana"; capital = "Cayenne"; flag = "gf"; continent = "south-america"; }
       }
       const key = name || `silent-${i}`;
       if (!byName.has(key)) {
-        byName.set(key, { name, flag, marker, continents: BOTH[name] || (continent ? [continent] : []), coordinates: [] });
+        const more = capital ? capitalLine(the ? `the ${name}` : name, capital) : null;
+        byName.set(key, { name, more, flag, marker, continents: BOTH[name] || (continent ? [continent] : []), coordinates: [] });
       }
       byName.get(key).coordinates.push(coords);
     }
@@ -401,7 +404,7 @@ function worldPage() {
       if (!p) return waterTarget(waterAt(point), x, y);
       if (!p.name) return null;
       if (own(p)) {
-        return { say: { name: p.name }, shade: c => { trace(c, projection, p.shape); c.fillStyle = COLORS.pressed; c.fill(); } };
+        return { say: { name: p.name, more: p.more }, shade: c => { trace(c, projection, p.shape); c.fillStyle = COLORS.pressed; c.fill(); } };
       }
       const id = p === russia ? (point[0] >= 0 && point[0] < EUROPE_ENDS_AT ? "europe" : "asia") : p.continents[0];
       return { say: { name: CONTINENTS[id].name }, open: id, shade: c => fillContinent(c, id, COLORS.pressed) };
@@ -481,7 +484,7 @@ function continentPage(id) {
   function target(p) {
     const badge = badges.find(b => b.place === p);
     return {
-      say: { name: p.name, flag: p.flag },
+      say: { name: p.name, more: p.more, flag: p.flag },
       open: opens[p.name],
       shade: c => {
         c.fillStyle = COLORS.pressed;
@@ -647,6 +650,7 @@ async function touch(x, y) {
   if (busy) return;
   const t = page.hit(x, y);
   if (!t) return;
+  const ahead = voice.waiting();
   const spoken = voice.say(t.say);
   pressed = t;
   present();
@@ -655,9 +659,10 @@ async function touch(x, y) {
     pressTimer = setTimeout(() => { pressed = null; present(); }, PRESS_MS);
     return;
   }
-  // A group: say its name first, then open its page.
+  // A group: say its name first, then open its page. A capital city is still
+  // being said as the page opens.
   busy = true;
-  await Promise.all([wait(PRESS_MS), Promise.race([spoken, wait(OPEN_WAIT_MS)])]);
+  await Promise.all([wait(PRESS_MS), Promise.race([spoken, wait(OPEN_WAIT_MS * (ahead + 1))])]);
   pressed = null;
   trail.push(t.open);
   show();

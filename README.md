@@ -1,6 +1,6 @@
 # Touch Country Identifier
 
-A calm flat map for iPad, opened level by level with single touches. Touch a place and it darkens briefly, like a pressed button on an AAC device. Then its name is spoken and its flag appears in a fixed corner.
+A calm flat map for iPad, opened level by level with single touches. Touch a place and it darkens briefly, like a pressed button on an AAC device. Then its name is spoken, a country's capital city follows, and its flag appears in a fixed corner.
 
 > **Status:** Works in Safari on an iPad, and builds as an app that installs to the home screen and runs offline.
 > Daily progress: [DEVLOG.md](DEVLOG.md)
@@ -37,7 +37,7 @@ The map works like folders of buttons on an AAC device. To reach Iowa: touch Nor
 | Page | What a touch does |
 | --- | --- |
 | World | A continent says its name, then opens. Oceans, seas, Antarctica and Greenland say their names. |
-| Continent | A country says its name and shows its flag. The United States, Canada and India say their names, then open. Water says its name. Land from other continents is pale and silent. |
+| Continent | A country says its name, then its capital city ("Canada. The capital city of Canada is Ottawa"), and shows its flag. The United States, Canada and India open once their names have been said, while the capital is still being spoken. Water says its name. Land from other continents is pale and silent. |
 | States or provinces | A state says its name. Neighbouring states never share a colour. |
 
 ## Design choices
@@ -54,6 +54,7 @@ The map works like folders of buttons on an AAC device. To reach Iowa: touch Nor
 | Countries still too small | They get a small flag marker beside them, nudged apart so none overlap. Only sovereign countries get a marker; small territories still speak when touched. |
 | Smallest states | Delaware, Delhi, Prince Edward Island and similar get a round marker to touch. |
 | Back button | Top-left on every page below the world. |
+| Capital cities | Always the same sentence, straight after the name. Territories have one too. Hong Kong, Macau and Antarctica have no capital, so they say only their names. |
 | Opening a page | A page opens only after its name has been spoken, and it changes without animation. |
 | Corner flag | Shown in one fixed corner. It appears when its name starts playing and stays until the next name. |
 | Stimulation | Muted colours on a plain pale sea. Nothing moves by itself, and there are no sounds except names. |
@@ -83,7 +84,7 @@ Clips are named by what they say, not by their position. So the recording can be
 - **Drawing:** `d3-geo` on a canvas. Each page is drawn once.
 - **Flag placement:** the country is drawn small, then every position is tried for the largest 4:3 box that lies fully on land.
 - **Reshaping:** each screen axis of a continent page is stretched where countries are crowded and squeezed elsewhere. `SPREAD` sets how strongly; 0 gives true shapes. The world page is reshaped the same way (`WORLD_SPREAD`), with every continent given an equal say.
-- **Country data:** Natural Earth shapes from `world-atlas`. `npm run countries` writes `src/countries.json` with each shape's spoken name, flag and continent.
+- **Country data:** Natural Earth shapes from `world-atlas`. `npm run countries` writes `src/countries.json` with each shape's spoken name, capital city, flag and continent. Capitals come from `world-countries`; corrections are in the `CAPITAL` list in `scripts/build-countries.mjs`.
 - **State data:** Natural Earth admin-1 (1:50m, public domain). `scripts/build-states.mjs` writes `src/data/states-*.json`; the script header gives the source file.
 - **Water names:** rough outlines in `src/data/waters.js`.
 - **Flags:** `flag-icons` (MIT).
